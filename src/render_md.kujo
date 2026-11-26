@@ -8,40 +8,21 @@
 from src.util import is_blank, comma_list, escape_html, truthy
 from src.caption import build_caption
 
-func repeat_char(char, count) {
-    mut out := ""
-    mut i := 0
-    while i < count {
-        out = out + char
-        i = i + 1
+func fence_marker(body) {
+    if contains(body, "```") == 0 {
+        return "```"
     }
-    return out
-}
-
-func longest_run(s, target) {
-    mut longest := 0
-    mut current := 0
+    runs := regex_find_all(body, "`{3,}")
+    mut longest := 2
     mut i := 0
-    while i < len(s) {
-        if char_at(s, i) == target {
-            current = current + 1
-            if current > longest {
-                longest = current
-            }
-        } else {
-            current = 0
+    while i < len(runs) {
+        length := len(runs[i])
+        if length > longest {
+            longest = length
         }
         i = i + 1
     }
-    return longest
-}
-
-func fence_marker(body) {
-    run := longest_run(body, "`")
-    if run < 3 {
-        return "```"
-    }
-    return repeat_char("`", run + 1)
+    return repeat("`", longest + 1)
 }
 
 func fence_language(language) {
@@ -70,7 +51,12 @@ func escape_prose(text) {
     out = replace(out, "`", "&#96;")
     out = replace(out, "*", "&#42;")
     out = replace(out, "_", "&#95;")
-    return out
+    out = replace(replace(out, "\r\n", "\n"), "\r", "\n")
+    # Escape line starts that CommonMark treats as blocks and list markers.
+    out = regex_replace(out, "(?m)^([ ]{0,3})([#=~+|-])", "$1\\$2")
+    out = regex_replace(out, "(?m)^([ ]{0,3}[0-9]{1,9})([.)])([ \\t])", "$1\\$2$3")
+    out = regex_replace(out, "(?m)^ ( {3}| {0,2}\\t)", "&#32;$1")
+    return regex_replace(out, "(?m)^\\t", "&#9;")
 }
 
 export func render_markdown(card, project) {

@@ -254,24 +254,11 @@ export func resolve_contained_path(base_dir, rel) {
 # validate rather than rewrite so the manifest stays the source of truth and
 # output filenames remain stable across renders.
 export func is_safe_id(id) {
-    if type(id) == "null" {
+    if type(id) != "string" {
         return false
     }
-    if id == "" {
-        return false
-    }
-    allowed := "abcdefghijklmnopqrstuvwxyz0123456789-_"
-    n := len(id)
-    mut i := 0
-    mut ok := true
-    while i < n {
-        c := char_at(id, i)
-        if index_of(allowed, c) < 0 {
-            ok = false
-        }
-        i = i + 1
-    }
-    return ok
+    # Allow room for .html plus the atomic-write suffix on 255-byte filesystems.
+    return regex_match(id, "\\A[a-z0-9_-]{1,196}\\z")
 }
 
 # ---- escaping ----------------------------------------------------------

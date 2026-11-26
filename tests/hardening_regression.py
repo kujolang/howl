@@ -172,6 +172,24 @@ def verify():
         reject('render', '--out', str(project))
         assert (project / 'example.md').read_text() == 'source must survive'
         assert not (project / 'example.html').exists()
+        # The longest portable id leaves space for .html and the runtime's
+        # atomic temporary filename. Invalid ids fail before any output.
+        save(dict(card, id='a' * 197))
+        result = reject('validate')
+        assert 'at most 196 characters' in result.stdout
+        save(dict(card, id='a' * 196))
+        result = run(project, 'render', '--out', 'boundary')
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        assert (project / 'boundary' / ('a' * 196 + '.html')).is_file()
+        # Prose formatting must stay literal while fences adapt to source text.
+        save(dict(card, notes='Text\n# heading\r1. ordered\n    indented\n~~~',
+                  expected_output='α' * 60000 + ' ```` tail'))
+        result = run(project, 'render', '--format', 'markdown', timeout=15)
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        markdown = (out / 'example.md').read_text()
+        for literal in ('\\# heading', '1\\. ordered', '&#32;   indented', '\\~~~'):
+            assert literal in markdown, literal
+        assert '\n`````text\n' in markdown
         # Metadata and HTML commands must not read unused binary assets.
         with (project / 'large.png').open('wb') as asset:
             asset.truncate(9 * 1024 * 1024)

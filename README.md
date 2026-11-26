@@ -223,14 +223,17 @@ howl render --manifest ./showcase/howl.json --out ./public/cards --format svg
 - The manifest must be a regular file containing a JSON object, and `cards`
   must be an array. Symlinks to regular manifest files are supported; directories,
   named pipes and devices are rejected before reading.
-- `id` must be filesystem-safe (`a-z`, `0-9`, `-`, `_`) and unique across cards.
-  `index` is reserved because `index.html` is the gallery.
+- `id` must be unique across cards and use 1–196 characters from `a-z`,
+  `0-9`, `-`, and `_`. The limit leaves room for the filename extension
+  and atomic write suffix. `index` is reserved for the gallery.
 - Required fields must be strings; `title` must not be empty.
 - Optional string fields must be strings when present; `concepts` must be an
   array of strings when present.
 - The referenced `file`, `background_image`, and `font_file` paths must exist
   and name regular files within the manifest directory tree, including symlink
-  targets. In-tree symlinks remain supported.
+  targets. In-tree symlinks remain supported. Each input file and generated
+  artifact is subject to Kujo’s 8 MiB file I/O limit. Embedded assets expand
+  during Base64 encoding, so the resulting SVG can reach that limit first.
 - Missing optional fields never fail rendering.
 - Invalid manifests produce a clear, itemized list of every problem at once.
 

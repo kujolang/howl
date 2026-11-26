@@ -5,7 +5,7 @@
 # manifest plus the example file's text, already truncated to card-sized
 # limits. Renderers consume these dicts and never touch the filesystem.
 
-from src.util import die, is_blank, is_safe_id, is_safe_link_url, split_lines, take_lines, resolve_contained_path
+from src.util import die, is_blank, is_safe_id, is_safe_link_url, split_lines, resolve_contained_path
 
 # ---- defaults ----------------------------------------------------------
 
@@ -27,7 +27,11 @@ export func load_manifest(path) {
     if path_is_file(path) == false {
         die("manifest must be a regular file: " + path)
     }
-    content := read_file(path)
+    canonical := path_absolute(path)
+    if type(canonical) == "Error" {
+        die("cannot read manifest: " + path)
+    }
+    content := read_file_beneath(dirname(canonical), basename(canonical), 8388608)
     if type(content) == "Error" {
         die("cannot read manifest: " + path)
     }
@@ -239,6 +243,8 @@ export func card_problems(card, where, base_dir) {
             problems = push(problems, where + ": \"id\" must be a string")
         } else if id == "index" {
             problems = push(problems, where + ": id \"index\" is reserved for the gallery")
+        } else if len(id) > 196 {
+            problems = push(problems, where + ": id must be at most 196 characters")
         } else if is_safe_id(id) == false {
             problems = push(problems, where + ": id \"" + to_string(id) + "\" is not filesystem-safe (use a-z 0-9 - _)")
         }
@@ -435,11 +441,12 @@ func embedded_asset(raw, key, base_dir) {
 func truncate_code(code, limits) {
     max_lines := limits["max_code_lines"]
     max_chars := limits["max_code_chars"]
-    total_lines := len(split_lines(code))
+    lines := split_lines(code)
+    total_lines := len(lines)
     mut truncated := false
     mut shown := code
     if total_lines > max_lines {
-        shown = take_lines(code, max_lines)
+        shown = join(slice(lines, 0, max_lines), "\n")
         truncated = true
     }
     if len(shown) > max_chars {
@@ -453,8 +460,9 @@ func truncate_output(out, limits) {
     max_lines := limits["max_output_lines"]
     mut truncated := false
     mut shown := out
-    if len(split_lines(out)) > max_lines {
-        shown = take_lines(out, max_lines)
+    lines := split_lines(out)
+    if len(lines) > max_lines {
+        shown = join(slice(lines, 0, max_lines), "\n")
         truncated = true
     }
     return {"shown": shown, "truncated": truncated}

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Use bounded, non-blocking regular-file reads for manifests and existing artifacts.
+- Keep new artifact creation atomic and reject card IDs whose generated filenames
+  exceed the portable limit.
+- Escape Markdown block markers in prose and find adaptive code fence lengths
+  without rescanning the full body per character.
+
 ## [1.2.0] - 2026-10-16
 
 - Add a native Kennel package manifest and global `howl` command.

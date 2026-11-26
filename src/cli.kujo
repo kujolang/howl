@@ -117,28 +117,6 @@ func limits_from_opts(opts) {
     return limits
 }
 
-# Directory containing a file path, "" when there is none.
-func dir_of(path) {
-    idx := last_slash(path)
-    if idx < 0 {
-        return ""
-    }
-    return substring(path, 0, idx)
-}
-
-func last_slash(s) {
-    n := len(s)
-    mut i := 0
-    mut found := 0 - 1
-    while i < n {
-        if char_at(s, i) == "/" {
-            found = i
-        }
-        i = i + 1
-    }
-    return found
-}
-
 # ---- output helpers ----------------------------------------------------
 
 # Preserve identical outputs so a no-op rebuild does not invalidate mtimes or
@@ -149,14 +127,19 @@ func write_out(path, content) {
 }
 
 func write_output(path, content, overwrite) {
-    if file_exists(path) && path_is_symlink(path) {
+    existed := file_exists(path)
+    if existed && path_is_symlink(path) {
         die("output must not be a symlink: " + path)
     }
-    if file_exists(path) && path_is_file(path) == false {
+    if existed && path_is_file(path) == false {
         die("output must be a regular file: " + path)
     }
-    if file_exists(path) && overwrite {
-        previous := read_file(path)
+    if existed && overwrite {
+        mut parent := dirname(path)
+        if parent == "" {
+            parent = "."
+        }
+        previous := read_file_beneath(parent, basename(path), 8388608)
         if type(previous) == "Error" {
             die("cannot read existing output: " + path)
         }
@@ -166,7 +149,7 @@ func write_output(path, content, overwrite) {
     }
     # A missing target may be a dangling symlink, or appear after this check.
     # Atomic no-overwrite creation refuses both instead of replacing them.
-    result := write_file_atomic(path, content, overwrite && file_exists(path))
+    result := write_file_atomic(path, content, overwrite && existed)
     if type(result) == "Error" {
         die("cannot write output: " + path + ": " + to_string(result))
     }
@@ -242,7 +225,7 @@ func print_card_metadata(card) {
 func load_model(opts) {
     manifest_path := opts["manifest"]
     data := load_manifest(manifest_path)
-    base := dir_of(manifest_path)
+    base := dirname(manifest_path)
     problems := validate_manifest(data, base)
     if len(problems) > 0 {
         print_manifest_problems(problems)
@@ -268,7 +251,7 @@ func require_card(cards, id) {
 func cmd_validate(opts) {
     manifest_path := opts["manifest"]
     data := load_manifest(manifest_path)
-    base := dir_of(manifest_path)
+    base := dirname(manifest_path)
     problems := validate_manifest(data, base)
     if len(problems) > 0 {
         print_manifest_problems(problems)
@@ -419,6 +402,7 @@ func cmd_render(opts) {
     project := model["project"]
     out := opts["out"]
     format := opts["format"]
+    limits := limits_from_opts(opts)
     ensure_dir(out)
     protect_render_inputs(opts, model)
     n := len(cards)
@@ -429,9 +413,9 @@ func cmd_render(opts) {
         raw := cards[i]
         mut card := {}
         if wants(format, "svg") {
-            card = build_card_for_render(raw, model["base"], limits_from_opts(opts))
+            card = build_card_for_render(raw, model["base"], limits)
         } else {
-            card = build_card_preview(raw, model["base"], limits_from_opts(opts))
+            card = build_card_preview(raw, model["base"], limits)
         }
         if wants(format, "html") {
             gallery_cards = push(gallery_cards, card_metadata(raw))
@@ -462,7 +446,7 @@ func first_positional(opts, cmd) {
 func cmd_init(opts) {
     force := truthy(opts["force"])
     manifest_path := opts["manifest"]
-    manifest_dir := dir_of(manifest_path)
+    manifest_dir := dirname(manifest_path)
     mut made := 0
 
     if is_blank(manifest_dir) == false {
