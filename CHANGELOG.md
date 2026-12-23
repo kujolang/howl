@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## [1.2.1] - 2026-12-22
+
+- Verify deterministic rendering with Kujo 1.11.0 and assemble gallery fragments in one pass.
 
 - Use bounded, non-blocking regular-file reads for manifests and existing artifacts.
 - Keep new artifact creation atomic and reject card IDs whose generated filenames

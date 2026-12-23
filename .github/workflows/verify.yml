@@ -9,15 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - name: Checkout qualified Kujo runtime
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Install Kujo 1.11.0
+        id: kujo
+        uses: kujolang/kujo/.github/actions/setup-kujo@82c79a67849d8b8c1ddf6998df3a64dea2c7aadc
         with:
-          repository: kujolang/kujo
-          ref: 9cedbf2f5ae5a0a9b126b055f4c9a6a58a2c23eb
-          path: .runtime-kujo
-      - name: Build locked runtime without unused optional capabilities
-        run: cargo build --manifest-path .runtime-kujo/Cargo.toml --locked --release --no-default-features --bin kujo
+          version: v1.11.0
       - name: Verify source, behavior, and deterministic artifacts
         env:
-          KUJO: ${{ github.workspace }}/.runtime-kujo/target/release/kujo
+          KUJO: ${{ steps.kujo.outputs.kujo-path }}
         run: ./tests/verify.sh
